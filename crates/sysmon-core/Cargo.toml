@@ -1,0 +1,15 @@
+[package]
+name = "sysmon-core"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+dirs = "7.0.0"
+serde = { version = "1.0.230", features = ["derive"] }
+starship-battery = "0.12.0"
+sysinfo = "0.40.5"
+toml = "1.2.3"
+
+[target.'cfg(any(target_os = "linux", target_os = "windows"))'.dependencies]
+nvml-wrapper = "0.13.0"

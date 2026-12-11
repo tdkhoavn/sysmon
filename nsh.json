@@ -1,0 +1,8 @@
+{
+  "name": "sysmon",
+  "id": "guru.code9.sysmon",
+  "version": "1.0.0",
+  "build": 1,
+  "rust": ".",
+  "root": "App"
+}

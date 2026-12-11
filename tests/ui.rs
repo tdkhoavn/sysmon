@@ -1,0 +1,70 @@
+//! The app driven headless on the demo machine (`DemoApp`: a fake Sample
+//! Source, no settings file).
+
+use std::time::Duration;
+
+use nsh_core::element::Root;
+use nsh_engine::EngineConfig;
+use nsh_testing::Headless;
+
+fn start() -> Headless {
+    let mut config = EngineConfig::new(Root::of::<nsh_app_sysmon::DemoApp>());
+    // A desktop: the app's own window, which the tests close.
+    config.environment.os = nsh_core::platform::Os::Linux;
+    let mut app = Headless::start(config).expect("engine");
+    // The first Sample arrives after one Sampling Interval (1 s).
+    app.wait_for_within("Demo CPU 8-Core", Duration::from_secs(5)).expect("first sample");
+    app
+}
+
+#[test]
+fn performance_lists_every_resource() {
+    let app = start();
+    for shown in ["CPU", "RAM", "GPU Demo GPU", "nvme0n1 · SSD", "sda · HDD", "Phân vùng", "wlan0", "Pin", "Quạt"] {
+        assert!(app.shows(shown), "{shown} is not shown");
+    }
+    // Virtual interfaces are hidden by default.
+    assert!(!app.shows("docker0"));
+    assert!(app.shows("37% · 68 °C"));
+    assert!(app.shows("4.20 GHz"));
+}
+
+#[test]
+fn choosing_a_resource_shows_its_detail() {
+    let mut app = start();
+    app.press("id:resource:Drive(\"sda\")").unwrap();
+    app.wait_for("Demo HDD").unwrap();
+    app.press("id:resource:Battery").unwrap();
+    app.wait_for("3 giờ 20 phút").unwrap();
+    app.press("id:resource:Volumes").unwrap();
+    app.wait_for("id:volume:/home").unwrap();
+}
+
+#[test]
+fn processes_are_searchable() {
+    let mut app = start();
+    app.press("Tiến trình").unwrap();
+    app.wait_for("firefox").unwrap();
+    assert!(app.shows("systemd"));
+    app.type_text("process-search", "fire").unwrap();
+    app.wait_for_gone("systemd", Duration::from_secs(2)).unwrap();
+    assert!(app.shows("firefox"));
+}
+
+#[test]
+fn settings_show_every_alert_rule() {
+    let mut app = start();
+    app.press("settings").unwrap();
+    app.wait_for("Cảnh báo").unwrap();
+    for rule in ["CPU quá tải (%)", "RAM sắp đầy (%)", "Phân vùng sắp đầy (%)", "CPU quá nóng (°C)", "GPU quá nóng (°C)", "Pin yếu (%)"] {
+        assert!(app.shows(rule), "{rule} is not shown");
+    }
+}
+
+#[test]
+fn closing_the_window_keeps_the_app_in_the_tray() {
+    let mut app = start();
+    app.press_window_close("main").unwrap();
+    assert!(!app.quit(), "the app must keep running in the tray");
+    assert_eq!(app.window_state("main").unwrap(), None, "the window is closed");
+}
