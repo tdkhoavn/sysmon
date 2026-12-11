@@ -11,9 +11,11 @@ const VIRTUAL_PREFIXES: &[&str] = &[
 ];
 
 /// Classifies an interface by its name and, where the OS says so (Linux:
-/// `/sys/class/net/<name>/device` exists), whether it is backed by hardware.
+/// `/sys/class/net/<name>/device` exists; Windows: the interface's
+/// `HardwareInterface` flag), whether it is backed by hardware.
 pub fn classify(name: &str, has_device: Option<bool>) -> InterfaceKind {
-    if VPN_PREFIXES.iter().any(|p| name.starts_with(p)) {
+    let lower = name.to_lowercase();
+    if VPN_PREFIXES.iter().any(|p| lower.starts_with(p)) {
         return InterfaceKind::Vpn;
     }
     match has_device {
@@ -52,6 +54,14 @@ mod tests {
         assert_eq!(classify("awdl0", None), Virtual);
         assert_eq!(classify("vEthernet (WSL)", None), Virtual);
         assert_eq!(classify("Wi-Fi", None), Physical);
+    }
+
+    #[test]
+    fn windows_uses_the_hardware_flag() {
+        assert_eq!(classify("Ethernet", Some(true)), Physical);
+        assert_eq!(classify("VMware Network Adapter VMnet8", Some(false)), Virtual);
+        assert_eq!(classify("VirtualBox Host-Only Network", Some(false)), Virtual);
+        assert_eq!(classify("Tailscale", Some(false)), Vpn);
     }
 
     #[test]
