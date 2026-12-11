@@ -1,14 +1,32 @@
 //! The app driven headless on the demo machine (`DemoApp`: a fake Sample
 //! Source, no settings file).
 
+use std::sync::Arc;
 use std::time::Duration;
 
+use nsh_app_sysmon::{AppConfig, monitor_app};
 use nsh_core::element::Root;
+use nsh_core::prelude::*;
 use nsh_engine::EngineConfig;
 use nsh_testing::Headless;
+use sysmon_core::source::{FakeSource, demo_sample};
+
+/// The demo machine on an OS where the physical Drives cannot be read.
+#[component]
+fn DemoAppWithoutDrives() -> impl IntoElement {
+    let source = || {
+        let sample = sysmon_core::sample::Sample { drives: None, ..demo_sample() };
+        Box::new(FakeSource::new([sample])) as Box<dyn sysmon_core::source::SampleSource>
+    };
+    monitor_app(AppConfig { source: Arc::new(source), ..AppConfig::demo() })
+}
 
 fn start() -> Headless {
-    let mut config = EngineConfig::new(Root::of::<nsh_app_sysmon::DemoApp>());
+    start_root(Root::of::<nsh_app_sysmon::DemoApp>())
+}
+
+fn start_root(root: Root) -> Headless {
+    let mut config = EngineConfig::new(root);
     // A desktop: the app's own window, which the tests close.
     config.environment.os = nsh_core::platform::Os::Linux;
     let mut app = Headless::start(config).expect("engine");
@@ -38,6 +56,18 @@ fn choosing_a_resource_shows_its_detail() {
     app.wait_for("3 giờ 20 phút").unwrap();
     app.press("id:resource:Volumes").unwrap();
     app.wait_for("id:volume:/home").unwrap();
+}
+
+#[test]
+fn unavailable_drives_show_as_one_entry() {
+    let mut app = start_root(Root::of::<DemoAppWithoutDrives>());
+    assert!(!app.shows("nvme0n1 · SSD"));
+    // In the column: its title and, as its value, Unavailable.
+    assert!(app.shows("Ổ đĩa"));
+    assert!(app.shows("Không có dữ liệu"));
+    // Its detail replaces the CPU's.
+    app.press("id:resource:Drives").unwrap();
+    app.wait_for_gone("Số luồng", Duration::from_secs(2)).unwrap();
 }
 
 #[test]

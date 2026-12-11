@@ -12,7 +12,9 @@ pub struct Sample {
     pub cpu: Cpu,
     pub memory: Memory,
     pub gpus: Vec<Gpu>,
-    pub drives: Vec<Drive>,
+    /// `None` when the source cannot tell the physical Drives apart
+    /// (Unavailable); `Some` of an empty list when the machine has none.
+    pub drives: Option<Vec<Drive>>,
     pub volumes: Vec<Volume>,
     pub interfaces: Vec<NetworkInterface>,
     pub battery: Option<Battery>,
@@ -28,7 +30,7 @@ impl Sample {
             cpu: Cpu::default(),
             memory: Memory::default(),
             gpus: Vec::new(),
-            drives: Vec::new(),
+            drives: None,
             volumes: Vec::new(),
             interfaces: Vec::new(),
             battery: None,

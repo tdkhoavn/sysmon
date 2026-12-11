@@ -215,7 +215,7 @@ impl SystemSource {
     }
 
     #[cfg(target_os = "linux")]
-    fn drives(&mut self, elapsed: f64) -> Vec<Drive> {
+    fn drives(&mut self, elapsed: f64) -> Option<Vec<Drive>> {
         let io = super::linux::read_diskstats();
         let drives = super::linux::block_devices(std::path::Path::new("/sys/block"))
             .into_iter()
@@ -233,32 +233,14 @@ impl SystemSource {
             })
             .collect();
         self.last_io = io;
-        drives
+        Some(drives)
     }
 
-    /// Off Linux: one Drive per device name among the mounted disks, with
-    /// what `sysinfo` reads of it (best effort, ADR 0001). Call after
-    /// [`Self::volumes`], which refreshes the disks.
+    /// Off Linux the physical Drives are Unavailable (ADR 0001): what
+    /// `sysinfo` lists there are Volumes, named by their labels, not Drives.
     #[cfg(not(target_os = "linux"))]
-    fn drives(&mut self, elapsed: f64) -> Vec<Drive> {
-        use sysinfo::DiskKind;
-        let mut by_name: std::collections::BTreeMap<String, Drive> = Default::default();
-        for d in self.disks.iter() {
-            let name = d.name().to_string_lossy().into_owned();
-            let usage = d.usage();
-            let drive = by_name.entry(name.clone()).or_insert_with(|| Drive {
-                name,
-                kind: match d.kind() {
-                    DiskKind::SSD => DriveKind::Ssd,
-                    DiskKind::HDD => DriveKind::Hdd,
-                    _ => DriveKind::Unknown,
-                },
-                ..Default::default()
-            });
-            drive.read_bytes_per_sec += usage.read_bytes as f64 / elapsed;
-            drive.write_bytes_per_sec += usage.written_bytes as f64 / elapsed;
-        }
-        by_name.into_values().collect()
+    fn drives(&mut self, _elapsed: f64) -> Option<Vec<Drive>> {
+        None
     }
 
     fn battery(&self) -> Option<Battery> {
@@ -406,6 +388,18 @@ mod tests {
         assert!(s.memory.total_bytes > 0);
         assert!(!s.processes.is_empty());
         assert!(s.processes.iter().any(|p| p.owned_by_current_user));
+    }
+
+    /// Linux reads the physical Drives; elsewhere they are Unavailable,
+    /// never Volumes passed off as Drives.
+    #[test]
+    fn drives_are_physical_or_unavailable() {
+        let mut src = SystemSource::new().expect("sysinfo");
+        let drives = src.sample().drives;
+        #[cfg(target_os = "linux")]
+        assert!(drives.is_some());
+        #[cfg(not(target_os = "linux"))]
+        assert_eq!(drives, None);
     }
 
     #[test]

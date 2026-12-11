@@ -19,6 +19,8 @@ pub enum Resource {
     Memory,
     Gpu(String),
     Drive(String),
+    /// The Drives as one entry, when they are Unavailable.
+    Drives,
     Volumes,
     Network(String),
     Battery,
@@ -28,7 +30,10 @@ pub enum Resource {
 fn resources(sample: &Sample, show_all_interfaces: bool) -> Vec<Resource> {
     let mut list = vec![Resource::Cpu, Resource::Memory];
     list.extend(sample.gpus.iter().map(|g| Resource::Gpu(g.id.clone())));
-    list.extend(sample.drives.iter().map(|d| Resource::Drive(d.name.clone())));
+    match &sample.drives {
+        Some(drives) => list.extend(drives.iter().map(|d| Resource::Drive(d.name.clone()))),
+        None => list.push(Resource::Drives),
+    }
     list.push(Resource::Volumes);
     list.extend(
         sample
@@ -46,7 +51,7 @@ fn gpu<'a>(s: &'a Sample, id: &str) -> Option<&'a Gpu> {
     s.gpus.iter().find(|g| g.id == id)
 }
 fn drive<'a>(s: &'a Sample, name: &str) -> Option<&'a Drive> {
-    s.drives.iter().find(|d| d.name == name)
+    s.drives.iter().flatten().find(|d| d.name == name)
 }
 fn interface<'a>(s: &'a Sample, name: &str) -> Option<&'a NetworkInterface> {
     s.interfaces.iter().find(|n| n.name == name)
@@ -62,6 +67,7 @@ fn title(r: &Resource, s: &Sample) -> String {
             let kind = drive(s, name).map_or(DriveKind::Unknown, |d| d.kind);
             format!("{name} · {}", strings::drive_kind(kind))
         }
+        Resource::Drives => strings::DRIVES.into(),
         Resource::Volumes => strings::VOLUMES.into(),
         Resource::Network(name) => name.clone(),
         Resource::Battery => strings::BATTERY.into(),
@@ -100,6 +106,7 @@ fn summary(r: &Resource, s: &Sample, m: &Monitor) -> (String, bool) {
             Some(d) => (format!("R {} · W {}", units::rate(d.read_bytes_per_sec), units::rate(d.write_bytes_per_sec)), false),
             None => (strings::UNAVAILABLE.into(), false),
         },
+        Resource::Drives => (strings::UNAVAILABLE.into(), false),
         Resource::Volumes => {
             let fullest = s.volumes.iter().map(|v| v.usage_percent()).fold(0.0_f32, f32::max);
             let full = s.volumes.iter().any(|v| m.breached(AlertMetric::VolumeFull, v.usage_percent() as f64));
@@ -141,7 +148,7 @@ fn series(r: &Resource, m: &Monitor) -> Vec<Vec<f64>> {
             one(&|s| interface(s, name).map(|n| n.transmit_bytes_per_sec)).remove(0),
         ],
         Resource::Battery => one(&|s| s.battery.as_ref().map(|b| b.charge_percent as f64)),
-        Resource::Volumes | Resource::Fans => Vec::new(),
+        Resource::Drives | Resource::Volumes | Resource::Fans => Vec::new(),
     }
 }
 
@@ -174,7 +181,7 @@ fn sidebar_item(r: ReadSignal<Resource>, selected: Signal<Resource>) -> impl Int
     let m = Monitor::get();
     let is_selected = move || r.with(|r| selected.with(|s| s == r));
     let summary = move || r.with(|r| m.with_latest(|s| s.map(|s| summary(r, s, &m)).unwrap_or_default()));
-    let has_chart = move || r.with(|r| !matches!(r, Resource::Volumes | Resource::Fans));
+    let has_chart = move || r.with(|r| !matches!(r, Resource::Drives | Resource::Volumes | Resource::Fans));
     view()
         .test_id(&format!("resource:{:?}", r.get_untracked()))
         .p_2()
@@ -225,6 +232,7 @@ fn detail(r: Resource) -> AnyElement {
             Resource::Memory => memory_detail().into_element(),
             Resource::Gpu(id) => gpu_detail(id).into_element(),
             Resource::Drive(name) => drive_detail(name).into_element(),
+            Resource::Drives => drives_unavailable_detail().into_element(),
             Resource::Volumes => volumes_detail().into_element(),
             Resource::Network(name) => network_detail(name).into_element(),
             Resource::Battery => battery_detail().into_element(),
@@ -364,6 +372,10 @@ fn drive_detail(name: String) -> impl IntoElement {
                 .child(stat(strings::WRITE, field(|d| units::rate(d.write_bytes_per_sec)), no_alert)),
         )
         .child(big_chart(Resource::Drive(name)))
+}
+
+fn drives_unavailable_detail() -> impl IntoElement {
+    view().gap_6().child(heading(|| strings::DRIVES.into(), || String::new())).child(unavailable())
 }
 
 fn volumes_detail() -> impl IntoElement {
