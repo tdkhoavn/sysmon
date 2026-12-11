@@ -6,7 +6,7 @@ mod fake;
 mod linux;
 mod system;
 
-pub use fake::FakeSource;
+pub use fake::{FakeSource, demo_sample};
 pub use system::{KillError, SystemSource, kill_process};
 
 use crate::sample::Sample;

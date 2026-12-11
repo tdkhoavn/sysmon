@@ -17,6 +17,7 @@ pub const CPU: &str = "CPU";
 pub const MEMORY: &str = "RAM";
 pub const SWAP: &str = "Swap";
 pub const GPU: &str = "GPU";
+pub const DRIVES: &str = "Ổ đĩa";
 pub const VOLUMES: &str = "Phân vùng";
 pub const BATTERY: &str = "Pin";
 pub const FANS: &str = "Quạt";

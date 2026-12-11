@@ -58,7 +58,7 @@ pub fn demo_sample() -> Sample {
             memory_total_bytes: Some(8 * gb),
             temperature_c: Some(55.0),
         }],
-        drives: vec![
+        drives: Some(vec![
             Drive {
                 name: "nvme0n1".into(),
                 model: Some("Demo NVMe".into()),
@@ -75,7 +75,7 @@ pub fn demo_sample() -> Sample {
                 read_bytes_per_sec: 0.0,
                 write_bytes_per_sec: 0.0,
             },
-        ],
+        ]),
         volumes: vec![
             Volume { mount_point: "/".into(), file_system: "ext4".into(), total_bytes: 500 * gb, available_bytes: 210 * gb },
             Volume { mount_point: "/home".into(), file_system: "ext4".into(), total_bytes: 4000 * gb, available_bytes: 3100 * gb },
