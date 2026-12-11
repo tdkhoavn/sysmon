@@ -5,6 +5,8 @@ mod fake;
 #[cfg(target_os = "linux")]
 mod linux;
 mod system;
+#[cfg(target_os = "windows")]
+mod windows;
 
 pub use fake::{FakeSource, demo_sample};
 pub use system::{KillError, SystemSource, kill_process};

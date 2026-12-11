@@ -156,6 +156,8 @@ impl SystemSource {
 
     fn interfaces(&mut self, elapsed: f64) -> Vec<NetworkInterface> {
         self.networks.refresh(true);
+        #[cfg(target_os = "windows")]
+        let hardware = super::windows::hardware_interfaces().unwrap_or_default();
         let mut list: Vec<NetworkInterface> = self
             .networks
             .iter()
@@ -163,7 +165,9 @@ impl SystemSource {
                 let name = name.to_string_lossy().into_owned();
                 #[cfg(target_os = "linux")]
                 let has_device = Some(super::linux::interface_has_device(&name));
-                #[cfg(not(target_os = "linux"))]
+                #[cfg(target_os = "windows")]
+                let has_device = hardware.get(&name).copied();
+                #[cfg(not(any(target_os = "linux", target_os = "windows")))]
                 let has_device = None;
                 NetworkInterface {
                     kind: interfaces::classify(&name, has_device),
