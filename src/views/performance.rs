@@ -152,6 +152,16 @@ fn series(r: &Resource, m: &Monitor) -> Vec<Vec<f64>> {
     }
 }
 
+/// Whether the column draws a sparkline for a resource: not for the ones
+/// without a series, nor while its metric is Unavailable.
+fn has_chart(r: &Resource, s: &Sample) -> bool {
+    match r {
+        Resource::Drives | Resource::Volumes | Resource::Fans => false,
+        Resource::Battery => s.battery.is_some(),
+        _ => true,
+    }
+}
+
 fn is_percent(r: &Resource) -> bool {
     matches!(r, Resource::Cpu | Resource::Memory | Resource::Gpu(_) | Resource::Battery)
 }
@@ -181,7 +191,7 @@ fn sidebar_item(r: ReadSignal<Resource>, selected: Signal<Resource>) -> impl Int
     let m = Monitor::get();
     let is_selected = move || r.with(|r| selected.with(|s| s == r));
     let summary = move || r.with(|r| m.with_latest(|s| s.map(|s| summary(r, s, &m)).unwrap_or_default()));
-    let has_chart = move || r.with(|r| !matches!(r, Resource::Drives | Resource::Volumes | Resource::Fans));
+    let has_chart = move || r.with(|r| m.with_latest(|s| s.is_some_and(|s| has_chart(r, s))));
     view()
         .test_id(&format!("resource:{:?}", r.get_untracked()))
         .p_2()
@@ -199,7 +209,9 @@ fn sidebar_item(r: ReadSignal<Resource>, selected: Signal<Resource>) -> impl Int
                 .text_color(move || if summary().1 { theme().destructive } else { theme().muted_foreground }),
         )
         .child(when(has_chart, move || {
-            chart(move || r.with(|r| series(r, &m)), if r.with(is_percent) { Some(100.0) } else { None }, 32.0, false)
+            view()
+                .test_id(&format!("sparkline:{:?}", r.get_untracked()))
+                .child(chart(move || r.with(|r| series(r, &m)), if r.with(is_percent) { Some(100.0) } else { None }, 32.0, false))
         }))
 }
 

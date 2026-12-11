@@ -21,6 +21,16 @@ fn DemoAppWithoutDrives() -> impl IntoElement {
     monitor_app(AppConfig { source: Arc::new(source), ..AppConfig::demo() })
 }
 
+/// The demo machine as a desktop: no battery.
+#[component]
+fn DemoAppWithoutBattery() -> impl IntoElement {
+    let source = || {
+        let sample = sysmon_core::sample::Sample { battery: None, ..demo_sample() };
+        Box::new(FakeSource::new([sample])) as Box<dyn sysmon_core::source::SampleSource>
+    };
+    monitor_app(AppConfig { source: Arc::new(source), ..AppConfig::demo() })
+}
+
 fn start() -> Headless {
     start_root(Root::of::<nsh_app_sysmon::DemoApp>())
 }
@@ -68,6 +78,16 @@ fn unavailable_drives_show_as_one_entry() {
     // Its detail replaces the CPU's.
     app.press("id:resource:Drives").unwrap();
     app.wait_for_gone("Số luồng", Duration::from_secs(2)).unwrap();
+}
+
+#[test]
+fn unavailable_battery_draws_no_sparkline() {
+    let mut app = start();
+    app.wait_for("id:sparkline:Battery").expect("the demo battery has a sparkline");
+    let mut app = start_root(Root::of::<DemoAppWithoutBattery>());
+    app.wait_for("id:resource:Battery").unwrap();
+    app.wait_for("id:sparkline:Cpu").unwrap();
+    app.wait_for_gone("id:sparkline:Battery", Duration::ZERO).expect("no sparkline while the battery is Unavailable");
 }
 
 #[test]
